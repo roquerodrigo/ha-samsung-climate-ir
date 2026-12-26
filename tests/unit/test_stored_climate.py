@@ -33,3 +33,8 @@ def test_everything_stored_comes_back(mode, power):
 def test_what_is_missing_or_not_offered_is_skipped(stored):
     hvac_modes = [HVACMode.OFF, HVACMode.COOL]
     assert restore_climate(INITIAL, stored, hvac_modes) == INITIAL
+
+
+def test_the_display_is_left_alone():
+    state = SamsungClimateIrUnitState(mode=SamsungAcMode.COOL, display=True)
+    assert restore_climate(state, dump_climate(INITIAL), HVAC_MODES).display is True
