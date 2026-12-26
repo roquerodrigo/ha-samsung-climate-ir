@@ -26,7 +26,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant.common import mock_restore_cache
 
 from custom_components.samsung_climate_ir.protocol import (
     SamsungAcCommand,
@@ -240,7 +240,7 @@ async def test_entity_unavailable_when_emitter_unavailable(hass, setup_integrati
     assert hass.states.get(CLIMATE_ENTITY_ID).state != STATE_UNAVAILABLE
 
 
-async def test_restore_state(hass, mock_send_command, enable_custom_integrations):
+async def test_restore_state(hass, mock_send_command):
     mock_restore_cache(
         hass,
         [
@@ -351,7 +351,7 @@ async def test_receiver_ignores_undecodable_signal(
 
 
 async def test_receiver_ignores_unconfigured_mode(
-    hass, mock_send_command, mock_subscribe_receiver, enable_custom_integrations
+    hass, mock_send_command, mock_subscribe_receiver
 ):
     hass.states.async_set(EMITTER_ENTITY_ID, "idle")
     hass.states.async_set("infrared.test_receiver", "idle")
@@ -375,7 +375,7 @@ async def test_receiver_ignores_unconfigured_mode(
 
 
 async def test_turn_on_uses_first_configured_mode_when_cool_is_excluded(
-    hass, mock_send_command, enable_custom_integrations
+    hass, mock_send_command
 ):
     hass.states.async_set(EMITTER_ENTITY_ID, "idle")
     entry = make_config_entry(hvac_modes=["heat", "dry"])

@@ -19,7 +19,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import State
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant.common import mock_restore_cache
 
 from custom_components.samsung_climate_ir.protocol import (
     SamsungAcCommand,
@@ -95,9 +95,7 @@ async def test_climate_frames_carry_display_state(
     assert sent_command(mock_send_command).display is True
 
 
-async def test_restore_display_state(
-    hass, mock_send_command, enable_custom_integrations
-):
+async def test_restore_display_state(hass, mock_send_command):
     mock_restore_cache(hass, [State(SWITCH_ENTITY_ID, STATE_ON)])
     hass.states.async_set(EMITTER_ENTITY_ID, "idle")
     entry = make_config_entry()

@@ -109,7 +109,7 @@ class SamsungClimateIrClimate(
 
     _attr_name = None
     _attr_translation_key = "samsung_ac"
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 1.0
     _attr_min_temp = float(MIN_TEMPERATURE)
     _attr_max_temp = float(MAX_TEMPERATURE)
@@ -138,7 +138,7 @@ class SamsungClimateIrClimate(
         configured_modes = [HVACMode(mode) for mode in config["hvac_modes"]]
         self._attr_hvac_modes = [HVACMode.OFF, *configured_modes]
         self._attr_hvac_mode = HVACMode.OFF
-        self._attr_target_temperature = DEFAULT_TARGET_TEMPERATURE
+        self._attr_native_target_temperature = DEFAULT_TARGET_TEMPERATURE
         self._attr_fan_mode = FAN_AUTO
         self._attr_swing_mode = SWING_OFF
         self._attr_preset_mode = PRESET_NONE
@@ -173,7 +173,7 @@ class SamsungClimateIrClimate(
         ):
             self._attr_preset_mode = preset_mode
         if (temperature := last_state.attributes.get(ATTR_TEMPERATURE)) is not None:
-            self._attr_target_temperature = float(temperature)
+            self._attr_native_target_temperature = float(temperature)
 
     @override
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -193,7 +193,7 @@ class SamsungClimateIrClimate(
     @override
     async def async_set_temperature(self, **kwargs: float | str) -> None:
         """Set the target temperature, switching HVAC mode when one is given."""
-        self._attr_target_temperature = float(kwargs[ATTR_TEMPERATURE])
+        self._attr_native_target_temperature = float(kwargs[ATTR_TEMPERATURE])
 
         if (hvac_mode_value := kwargs.get(ATTR_HVAC_MODE)) is not None:
             await self.async_set_hvac_mode(HVACMode(str(hvac_mode_value)))
@@ -274,7 +274,7 @@ class SamsungClimateIrClimate(
                 power=self._attr_hvac_mode is not HVACMode.OFF,
                 mode=self._mode_for_frame,
                 temperature=int(
-                    self._attr_target_temperature or DEFAULT_TARGET_TEMPERATURE,
+                    self._attr_native_target_temperature or DEFAULT_TARGET_TEMPERATURE,
                 ),
                 fan=fan,
                 swing=swing,
@@ -317,7 +317,7 @@ class SamsungClimateIrClimateWithReceiver(
             self._attr_hvac_mode = hvac_mode
             self._mode_for_frame = command.mode
 
-        self._attr_target_temperature = float(command.temperature)
+        self._attr_native_target_temperature = float(command.temperature)
         if command.fan_special is SamsungAcFanSpecial.POWERFUL:
             self._attr_fan_mode = FAN_TURBO
         else:

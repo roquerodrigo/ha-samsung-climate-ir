@@ -14,7 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_mock_load_restore_state_from_storage,
 )
@@ -29,6 +29,7 @@ CLIMATE_ATTRIBUTES = {
     "min_temp": 16.0,
     "max_temp": 30.0,
     "target_temp_step": 1.0,
+    "temperature_unit": "°C",
     "fan_modes": ["auto", "low", "medium", "high", "turbo"],
     "preset_modes": ["none", "wind_free"],
     "swing_modes": ["off", "on"],
@@ -165,7 +166,7 @@ async def test_states_and_attributes(hass, start):
     climate = hass.states.get(CLIMATE)
     display = hass.states.get(DISPLAY)
     assert (climate.state, display.state) == ("off", "off")
-    assert climate.attributes.items() >= CLIMATE_ATTRIBUTES.items()
+    assert climate.attributes == CLIMATE_ATTRIBUTES
     assert display.attributes == DISPLAY_ATTRIBUTES
 
 

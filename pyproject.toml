@@ -14,10 +14,11 @@ package = false
 
 [dependency-groups]
 dev = [
-    "homeassistant==2026.8.0",
-    "infrared-protocols==8.2.1",
+    "homeassistant==2026.12.3",
+    "infrared-protocols==10.9.0",
     "pre-commit==4.7.0",
-    "pytest-homeassistant-custom-component==0.13.354",
+    "pytest-cov==7.1.0",
+    "pytest-homeassistant[bluetooth]==2026.12.3",
 ]
 lint = [
     "ruff==0.17.8",
@@ -26,9 +27,13 @@ lint = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = [
+    # Home Assistant installs its httpx alias before respx may be imported.
+    "-p",
+    "no:respx",
     "--cov=custom_components/samsung_climate_ir",
     "--cov-report=term-missing",
     "--cov-fail-under=90",
@@ -69,6 +74,7 @@ ignore = [
     "COM812",  # incompatible with formatter
     "ISC001",  # incompatible with formatter
     "CPY001",  # copyright headers are not used in this project
+    "TID252",  # relative imports are the convention inside the integration
 ]
 
 [tool.ruff.lint.flake8-pytest-style]
