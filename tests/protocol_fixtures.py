@@ -1,7 +1,5 @@
 """IR timings captured from the physical Samsung remote via the IR blaster."""
 
-from __future__ import annotations
-
 CAPTURED_OFF = [
     549,
     17560,

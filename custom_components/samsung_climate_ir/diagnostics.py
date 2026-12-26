@@ -1,7 +1,5 @@
 """Diagnostics support for samsung_climate_ir."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.helpers import entity_registry as er
@@ -11,7 +9,7 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-    from .data import (
+    from .models import (
         JsonObject,
         SamsungClimateIrConfigData,
         SamsungClimateIrConfigEntry,

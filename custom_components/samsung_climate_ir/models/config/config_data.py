@@ -1,12 +1,10 @@
-"""Typed shape of the data persisted on the config entry."""
-
-from __future__ import annotations
+"""Infrared entities and modes persisted on the config entry."""
 
 from typing import NotRequired, TypedDict
 
 
 class SamsungClimateIrConfigData(TypedDict):
-    """Shape of the data persisted on the config entry."""
+    """Infrared entities and modes persisted on the config entry."""
 
     emitter_entity_id: str
     receiver_entity_id: NotRequired[str]

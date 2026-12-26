@@ -1,7 +1,5 @@
 """Fan speed field of the Samsung AC protocol."""
 
-from __future__ import annotations
-
 from enum import IntEnum
 
 
