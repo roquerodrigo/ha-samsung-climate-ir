@@ -14,7 +14,7 @@ from ..conftest import CLIMATE_ENTITY_ID, RECEIVER_ENTITY_ID
 
 
 @pytest.fixture
-def press(hass, infrared_blaster):
+def press(infrared_blaster):
     """Press a button of the remote, which sends the whole state."""
 
     async def press(**fields) -> None:
@@ -22,7 +22,6 @@ def press(hass, infrared_blaster):
             **{"power": True, "mode": SamsungAcMode.COOL, "temperature": 22, **fields}
         )
         infrared_blaster.receiver.hear_timings(command.get_raw_timings())
-        await hass.async_block_till_done()
 
     return press
 
@@ -83,17 +82,61 @@ async def test_a_mode_left_out_of_the_entry_is_ignored(hass, add_entry, press):
     assert (state.state, state.attributes["temperature"]) == ("off", 22.0)
 
 
-async def test_what_was_being_sent_stays_when_the_remote_is_heard_meanwhile(
-    hass, loaded_entry_with_receiver, climate_call, infrared_blaster
+async def test_turning_off_is_heard_in_a_mode_left_out_of_the_entry(
+    hass, add_entry, press, climate_call
 ):
+    await add_entry(hvac_modes=["cool"], receiver_entity_id=RECEIVER_ENTITY_ID)
+    await climate_call("turn_on")
+    await press(power=False, mode=SamsungAcMode.HEAT)
+    assert hass.states.get(CLIMATE_ENTITY_ID).state == "off"
+
+
+@pytest.fixture
+async def sending(loaded_entry_with_receiver, climate_call, infrared_blaster):
+    """Return a command whose frame waits for the acknowledgement of the emitter."""
     infrared_blaster.emitter.may_send.clear()
-    async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
-        tasks.create_task(climate_call("set_hvac_mode", hvac_mode="heat"))
-        await asyncio.sleep(0.01)
-        command = SamsungAcCommand(power=True, mode=SamsungAcMode.DRY, temperature=18)
-        infrared_blaster.receiver.hear_timings(command.get_raw_timings())
-        heard = hass.states.get(CLIMATE_ENTITY_ID).state
-        infrared_blaster.emitter.may_send.set()
-    assert heard == "dry"
+    task = asyncio.create_task(
+        climate_call("set_temperature", temperature=22.5, hvac_mode="heat")
+    )
+    await asyncio.sleep(0.01)
+    yield task
+    infrared_blaster.emitter.may_send.set()
+    await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_the_remote_used_during_a_send_wins(
+    hass, sending, press, infrared_blaster
+):
+    await press(mode=SamsungAcMode.DRY, temperature=18)
+    infrared_blaster.emitter.may_send.set()
+    await sending
     state = hass.states.get(CLIMATE_ENTITY_ID)
-    assert (state.state, state.attributes["temperature"]) == ("heat", 22.0)
+    assert (state.state, state.attributes["temperature"]) == ("dry", 18.0)
+
+
+async def test_the_remote_turning_off_during_a_send_keeps_the_mode_sent(
+    sending, press, loaded_entry_with_receiver, infrared_blaster
+):
+    await press(power=False, mode=SamsungAcMode.COOL)
+    infrared_blaster.emitter.may_send.set()
+    await sending
+    state = loaded_entry_with_receiver.runtime_data.unit.state
+    assert (state.power, state.mode) == (False, SamsungAcMode.HEAT)
+
+
+async def test_the_echo_of_a_send_is_the_state_sent(
+    hass, sending, press, infrared_blaster
+):
+    await press(mode=SamsungAcMode.HEAT, temperature=22)
+    infrared_blaster.emitter.may_send.set()
+    await sending
+    state = hass.states.get(CLIMATE_ENTITY_ID)
+    assert (state.state, state.attributes["temperature"]) == ("heat", 22.5)
+
+
+async def test_the_remote_used_before_a_send_is_cancelled_wins(hass, sending, press):
+    await press(mode=SamsungAcMode.DRY, temperature=18)
+    sending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sending
+    assert hass.states.get(CLIMATE_ENTITY_ID).state == "dry"
