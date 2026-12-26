@@ -8,6 +8,11 @@
                     "emitter_entity_id": "Infrared emitter",
                     "receiver_entity_id": "Infrared receiver (optional)",
                     "hvac_modes": "Supported HVAC modes"
+                },
+                "data_description": {
+                    "emitter_entity_id": "The infrared entity that sends the commands to the air conditioner.",
+                    "receiver_entity_id": "An infrared receiver that hears the physical remote. Leave it empty to not follow the remote.",
+                    "hvac_modes": "The modes your air conditioner has. Off is always available."
                 }
             },
             "reconfigure": {
@@ -17,6 +22,11 @@
                     "emitter_entity_id": "Infrared emitter",
                     "receiver_entity_id": "Infrared receiver (optional)",
                     "hvac_modes": "Supported HVAC modes"
+                },
+                "data_description": {
+                    "emitter_entity_id": "The infrared entity that sends the commands to the air conditioner.",
+                    "receiver_entity_id": "An infrared receiver that hears the physical remote. Leave it empty to not follow the remote.",
+                    "hvac_modes": "The modes your air conditioner has. Off is always available."
                 }
             }
         },
