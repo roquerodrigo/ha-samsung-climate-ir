@@ -59,5 +59,10 @@
                 }
             }
         }
+    },
+    "exceptions": {
+        "command_failed": {
+            "message": "Falha ao enviar o comando para o ar-condicionado: {error}"
+        }
     }
 }

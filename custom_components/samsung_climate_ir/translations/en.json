@@ -59,5 +59,10 @@
                 }
             }
         }
+    },
+    "exceptions": {
+        "command_failed": {
+            "message": "Failed to send the command to the air conditioner: {error}"
+        }
     }
 }

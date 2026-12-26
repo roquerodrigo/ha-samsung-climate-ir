@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, cast, override
 
 from homeassistant.components.infrared import InfraredEmitterConsumerEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 
@@ -58,9 +59,16 @@ class SamsungClimateIrEntity(InfraredEmitterConsumerEntity, RestoreEntity):
         *,
         send_while_off: bool = False,
     ) -> None:
-        """Send a change through the emitter."""
-        await self._unit.async_change(
-            change,
-            self._send_command,
-            send_while_off=send_while_off,
-        )
+        """Send a change, which leaves the state alone when it fails."""
+        try:
+            await self._unit.async_change(
+                change,
+                self._send_command,
+                send_while_off=send_while_off,
+            )
+        except HomeAssistantError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"error": str(error)},
+            ) from error

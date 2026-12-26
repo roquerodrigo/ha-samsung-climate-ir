@@ -1,9 +1,11 @@
 """Owner of the state the air conditioner is assumed to have."""
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from homeassistant.core import CALLBACK_TYPE, callback
 
+from ..const import LOGGER
 from .command_builder import build_command
 
 if TYPE_CHECKING:
@@ -25,6 +27,7 @@ class SamsungClimateIrUnitController:
         """Start from the state to assume when nothing was stored."""
         self._state = state
         self._listeners: set[CALLBACK_TYPE] = set()
+        self._lock = asyncio.Lock()
 
     @property
     def state(self) -> SamsungClimateIrUnitState:
@@ -39,15 +42,19 @@ class SamsungClimateIrUnitController:
         send_while_off: bool = False,
     ) -> None:
         """
-        Send the state a change leads to.
+        Send the state a change leads to, and assume it once the frame is out.
 
-        While the air conditioner is off, a change is only kept, and goes out with
-        the frame that turns it on.
+        One change at a time, so each frame is built from what the previous one
+        left. While the air conditioner is off, a change is only kept, and goes out
+        with the frame that turns it on.
         """
-        self._state = change(self._state)
-        if self._state.power or send_while_off:
-            await send(build_command(self._state))
-        self.async_replace(self._state)
+        async with self._lock:
+            state = change(self._state)
+            if state.power or send_while_off:
+                command = build_command(state)
+                await send(command)
+                LOGGER.debug("Sent frame %s", command.build_frame().hex())
+            self.async_replace(state)
 
     @callback
     def async_replace(self, state: SamsungClimateIrUnitState) -> None:
