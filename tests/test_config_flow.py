@@ -24,7 +24,7 @@ def mock_infrared_entities():
         yield
 
 
-async def test_user_flow_aborts_without_emitters(hass, enable_custom_integrations):
+async def test_user_flow_aborts_without_emitters(hass):
     with patch(
         "custom_components.samsung_climate_ir.config_flow.async_get_emitters",
         return_value=[],
@@ -36,9 +36,7 @@ async def test_user_flow_aborts_without_emitters(hass, enable_custom_integration
     assert result["reason"] == "no_emitter_entities"
 
 
-async def test_user_flow_creates_entry(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_user_flow_creates_entry(hass, mock_infrared_entities):
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
@@ -59,9 +57,7 @@ async def test_user_flow_creates_entry(
     }
 
 
-async def test_user_flow_creates_entry_with_receiver(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_user_flow_creates_entry_with_receiver(hass, mock_infrared_entities):
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
     )
@@ -77,9 +73,7 @@ async def test_user_flow_creates_entry_with_receiver(
     assert result["data"]["receiver_entity_id"] == RECEIVER_ENTITY_ID
 
 
-async def test_user_flow_aborts_on_duplicate_emitter(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_user_flow_aborts_on_duplicate_emitter(hass, mock_infrared_entities):
     make_config_entry().add_to_hass(hass)
 
     result = await hass.config_entries.flow.async_init(
@@ -96,9 +90,7 @@ async def test_user_flow_aborts_on_duplicate_emitter(
     assert result["reason"] == "already_configured"
 
 
-async def test_user_flow_title_uses_registry_name(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_user_flow_title_uses_registry_name(hass, mock_infrared_entities):
     from homeassistant.helpers import entity_registry as er
 
     registry = er.async_get(hass)
@@ -123,9 +115,7 @@ async def test_user_flow_title_uses_registry_name(
     assert result["title"] == "Samsung AC via Living Room Blaster"
 
 
-async def test_reconfigure_updates_data_and_reloads(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_reconfigure_updates_data_and_reloads(hass, mock_infrared_entities):
     entry = make_config_entry()
     entry.add_to_hass(hass)
 
@@ -149,9 +139,7 @@ async def test_reconfigure_updates_data_and_reloads(
     }
 
 
-async def test_reconfigure_can_drop_the_receiver(
-    hass, enable_custom_integrations, mock_infrared_entities
-):
+async def test_reconfigure_can_drop_the_receiver(hass, mock_infrared_entities):
     entry = make_config_entry(receiver_entity_id=RECEIVER_ENTITY_ID)
     entry.add_to_hass(hass)
 
@@ -169,7 +157,7 @@ async def test_reconfigure_can_drop_the_receiver(
 
 
 async def test_reconfigure_aborts_on_another_entries_emitter(
-    hass, enable_custom_integrations, mock_infrared_entities
+    hass, mock_infrared_entities
 ):
     make_config_entry().add_to_hass(hass)
     other_emitter_entry = make_config_entry(emitter_entity_id="infrared.other_emitter")
@@ -188,7 +176,7 @@ async def test_reconfigure_aborts_on_another_entries_emitter(
     assert other_emitter_entry.data["emitter_entity_id"] == "infrared.other_emitter"
 
 
-async def test_reconfigure_aborts_without_emitters(hass, enable_custom_integrations):
+async def test_reconfigure_aborts_without_emitters(hass):
     entry = make_config_entry()
     entry.add_to_hass(hass)
 

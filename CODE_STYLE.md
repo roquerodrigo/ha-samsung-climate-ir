@@ -20,7 +20,7 @@ run `uv run ruff format --check .`, `uv run ruff check .` and
 
 This integration has **no API client, no coordinator, no polling, no
 authentication, no options flow and no repairs** — deliberately. It consumes
-Home Assistant's native `infrared` domain (HA ≥ 2026.8): the climate entity
+Home Assistant's native `infrared` domain: the climate entity
 encodes its whole state into one IR frame and hands it to an emitter entity.
 State is **assumed** (IR is one-way) and restored across restarts. Do not add
 coordinator/API scaffolding here; there is no upstream to poll or authenticate
@@ -239,8 +239,7 @@ green:
   `issue_tracker`, `codeowners`. The `version` key is **mandatory for custom
   integrations** and must parse as `AwesomeVersion` — CalVer or SemVer.
 - `hacs.json` at the repo root pins the minimum HA core via the
-  `homeassistant` key — **2026.8.0** here, because of the `infrared` domain;
-  do not lower it. This is one of the three HA pins (see `CLAUDE.md`).
+  `homeassistant` key, always the latest release (see `CLAUDE.md`).
 - Brand assets live under `custom_components/samsung_climate_ir/brand/` —
   `icon.png`, `logo.png` (+ `@2x` variants) and `icon.svg` — and are also
   registered in

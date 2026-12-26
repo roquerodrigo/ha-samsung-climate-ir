@@ -13,8 +13,6 @@ from .infrared_blaster import Emitter, Receiver
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-pytest_plugins = "pytest_homeassistant_custom_component"
-
 EMITTER_ENTITY_ID = "infrared.test_emitter"
 RECEIVER_ENTITY_ID = "infrared.test_receiver"
 CLIMATE_ENTITY_ID = "climate.samsung_ac_ir"
@@ -26,18 +24,22 @@ CONFIG_DATA = {
 }
 
 
+@pytest.fixture(autouse=True)
+def fail_on_deprecated_usage(caplog) -> Generator:
+    yield
+    assert not [
+        record.getMessage()
+        for phase in ("setup", "call")
+        for record in caplog.get_records(phase)
+        if record.name == "homeassistant.helpers.frame"
+    ]
+
+
 @pytest.fixture
-def enable_custom_integrations(hass) -> None:
-    from homeassistant.loader import DATA_CUSTOM_COMPONENTS
-
-    hass.data.pop(DATA_CUSTOM_COMPONENTS, None)
-
-
-@pytest.fixture
-async def infrared_blaster(hass, enable_custom_integrations) -> SimpleNamespace:
+async def infrared_blaster(hass) -> SimpleNamespace:
     """Set up the infrared component with one emitter and one receiver."""
     from homeassistant.setup import async_setup_component
-    from pytest_homeassistant_custom_component.common import (
+    from pytest_homeassistant.common import (
         MockModule,
         mock_integration,
         setup_test_component_platform,
@@ -81,13 +83,13 @@ def mock_subscribe_receiver() -> Generator:
 
 
 def make_config_entry(**overrides):
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     return MockConfigEntry(domain=DOMAIN, data={**CONFIG_DATA, **overrides})
 
 
 @pytest.fixture
-async def setup_integration(hass, mock_send_command, enable_custom_integrations):
+async def setup_integration(hass, mock_send_command):
     hass.states.async_set(EMITTER_ENTITY_ID, "idle")
     entry = make_config_entry()
     entry.add_to_hass(hass)
@@ -98,7 +100,7 @@ async def setup_integration(hass, mock_send_command, enable_custom_integrations)
 
 @pytest.fixture
 async def setup_integration_with_receiver(
-    hass, mock_send_command, mock_subscribe_receiver, enable_custom_integrations
+    hass, mock_send_command, mock_subscribe_receiver
 ):
     hass.states.async_set(EMITTER_ENTITY_ID, "idle")
     hass.states.async_set(RECEIVER_ENTITY_ID, "idle")

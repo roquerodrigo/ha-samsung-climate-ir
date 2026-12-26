@@ -25,7 +25,7 @@ uv run pytest
 
 This integration has **no API client, no coordinator, no polling and no
 authentication**. It is a consumer of Home Assistant's native `infrared`
-domain (HA ≥ 2026.8). Per-file responsibilities are documented in
+domain. Per-file responsibilities are documented in
 `CODE_STYLE.md`. `infrared_protocols` (which `SamsungAcCommand` extends)
 already ships with HA core as a dependency of the `infrared` component, so
 the manifest declares no `requirements`.
@@ -63,12 +63,22 @@ typed command) and `...async_subscribe_receiver` (captures the signal
 callback). Emitter availability is driven by `hass.states.async_set` on the
 emitter entity id.
 
-## Three Home Assistant version pins
+## Home Assistant version
 
-1. `pyproject.toml` dev dependency `homeassistant==X` (with the matching
-   `pytest-homeassistant-custom-component`, and `infrared-protocols` at the
-   exact version that HA release's `infrared` component pins). Dependabot
-   ignores all three, so bump them together by hand.
-2. `hacs.json` `homeassistant` minimum — **2026.8.0** because of the
-   `infrared` domain; do not lower it.
-3. CI runs against the pinned dev dependency.
+The repository always runs on the **latest stable** Home Assistant. Check PyPI
+and bump before any other change. The version is written in three places that
+must be equal, and `tests/test_versions.py` fails when they are not:
+
+1. `pyproject.toml` `[dependency-groups] dev`: `homeassistant==<X.Y.Z>`.
+2. The same group: `pytest-homeassistant[bluetooth]==<X.Y.Z>`. Home Assistant
+   publishes the harness with its own version number. The `bluetooth` extra
+   pins `habluetooth`, which the harness patches: without it, a new lock
+   resolves an incompatible release and every test fails.
+3. `hacs.json`: `"homeassistant": "<X.Y.Z>"`, the minimum HACS enforces.
+
+The same test checks a fourth pin: `infrared-protocols`, in the `dev` group, is
+the exact version in the manifest of the `infrared` component of that Home
+Assistant. Dependabot ignores it for that reason.
+
+`pytest` and `pytest-asyncio` are not pinned directly, because the harness pins
+them; `pytest-cov` is, because it does not.

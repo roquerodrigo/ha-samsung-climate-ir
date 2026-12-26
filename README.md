@@ -37,7 +37,7 @@ WindFree only works on units that have it.
 
 ## Requirements
 
-- Home Assistant 2026.8.0 or newer.
+- Home Assistant 2026.12.3 or newer.
 - An infrared emitter entity in Home Assistant that can reach the AC, for
   example from an ESPHome or Zigbee IR blaster. The blaster needs a clear line
   of sight to the indoor unit.
@@ -54,10 +54,6 @@ WindFree only works on units that have it.
    corner, enter `roquerodrigo/ha-samsung-climate-ir` and select **Add**.
 2. Select **Install**.
 3. Restart Home Assistant.
-
-The Marketplace comes with Home Assistant 2026.11 and later. On older
-versions, add this repository to HACS as a custom repository of type
-**Integration** and install it from there.
 
 ### Manual
 

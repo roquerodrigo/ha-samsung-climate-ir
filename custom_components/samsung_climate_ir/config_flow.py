@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.components.climate import HVACMode
 from homeassistant.components.infrared import (
@@ -54,26 +54,26 @@ class SamsungClimateIrFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         entry = registry.async_get(entity_id)
         return entry.name or entry.original_name or entity_id if entry else entity_id
 
-    def _schema(self) -> vol.Schema:
+    def _schema(self) -> probatio.Schema:
         """Build the form schema from the available infrared entities."""
-        return vol.Schema(
+        return probatio.Schema(
             {
-                vol.Required(CONF_EMITTER_ENTITY_ID): EntitySelector(
+                probatio.Required(CONF_EMITTER_ENTITY_ID): EntitySelector(
                     EntitySelectorConfig(
                         domain=INFRARED_DOMAIN,
                         include_entities=async_get_emitters(self.hass),
                     ),
                 ),
-                vol.Optional(CONF_RECEIVER_ENTITY_ID): EntitySelector(
+                probatio.Optional(CONF_RECEIVER_ENTITY_ID): EntitySelector(
                     EntitySelectorConfig(
                         domain=INFRARED_DOMAIN,
                         include_entities=async_get_receivers(self.hass),
                     ),
                 ),
-                vol.Required(
+                probatio.Required(
                     CONF_HVAC_MODES,
                     default=[mode.value for mode in _DEFAULT_HVAC_MODES],
-                ): vol.All(
+                ): probatio.All(
                     SelectSelector(
                         SelectSelectorConfig(
                             options=[mode.value for mode in _HVAC_MODE_OPTIONS],
@@ -82,7 +82,7 @@ class SamsungClimateIrFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             multiple=True,
                         ),
                     ),
-                    vol.Length(min=1),
+                    probatio.Length(min=1),
                 ),
             },
         )
