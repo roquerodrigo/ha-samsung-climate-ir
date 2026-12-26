@@ -17,7 +17,7 @@ declaring the task done:**
 ```bash
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy custom_components/samsung_climate_ir
+uv run mypy
 uv run pytest
 ```
 
@@ -30,12 +30,34 @@ domain. Per-file responsibilities are documented in
 already ships with HA core as a dependency of the `infrared` component, so
 the manifest declares no `requirements`.
 
-The entity state is **assumed** (IR is one-way) and restored via
-`RestoreEntity`. Every service call re-encodes the *entire* entity state into
-one frame — the Samsung protocol has no incremental commands. `_mode_for_frame`
-keeps the last non-off mode so power-off/power-on frames carry a valid mode; it
-starts at the first configured mode and `async_set_hvac_mode` validates against
-the configured modes, so it can never hold a mode the user excluded.
+### One state, one owner
+
+Every frame carries the *entire* state of the unit, display included: the
+Samsung protocol has no incremental commands. So the climate entity and the
+display switch share one frozen `SamsungClimateIrUnitState`, owned by the
+`SamsungClimateIrUnitController` on `entry.runtime_data`:
+
+- `async_change` takes a function from state to state, sends the frame of the
+  result and only then assumes it. A failed send leaves the state alone, and the
+  base entity turns it into a translated `HomeAssistantError`.
+- Its lock covers both entities. `PARALLEL_UPDATES` is per platform, so it does
+  not stop a climate command and the switch from overlapping. A change is a
+  function so that it applies to what the previous command left.
+- While the unit is off, only a change of the HVAC mode is sent. Everything else
+  is kept, and goes out with the frame that turns the unit on.
+- A frame heard from the remote replaces the state without the lock. A send that
+  was already under way finishes later, so what it sent stays.
+- `mode` is the last mode the unit was on in, never "off": the power-off frame
+  carries one, and turning on returns to it. It starts at the first configured
+  mode, and both the commands and the receiver refuse the ones left out.
+
+### What is stored across restarts
+
+The state string is `unavailable` while the emitter is offline, so each entity
+stores its part in `extra_restore_state_data`: `unit/stored_climate.py` and
+`RestoreClimate` for the climate entity, the display for the switch. Without that
+data, the last state and its attributes are read instead. The stored modes use
+the names of the attributes, so one function reads both.
 
 ### Protocol invariants (validated against a physical remote)
 
@@ -51,17 +73,19 @@ bits 5-4 (both copies must agree when decoding).
 
 WindFree (preset) forces fan auto + swing off; picking a non-auto fan or swing
 on drops the preset; heat/fan-only modes drop it too. Fan "turbo" rides with
-`SamsungAcFanSpecial.POWERFUL`. These rules mirror how the physical remote
-behaves and are covered by tests — keep them in sync with `climate.py`.
+`SamsungAcFanSpecial.POWERFUL`. These rules mirror how the physical remote behaves and
+live in `unit/transitions.py`.
 
 ## Tests
 
-`tests/` mirrors the production layout; fixtures live in `tests/conftest.py`.
-The infrared domain is **not** faked at the MQTT level: tests patch
-`homeassistant.components.infrared.helpers.async_send_command` (captures the
-typed command) and `...async_subscribe_receiver` (captures the signal
-callback). Emitter availability is driven by `hass.states.async_set` on the
-emitter entity id.
+`tests/` mirrors the production layout. Nothing of the `infrared` component is
+mocked: `infrared_blaster` in `tests/conftest.py` sets it up with an `Emitter`
+that records what it is asked to send, checks every timing, and can fail, go
+offline or hold a send, and a `Receiver` that plays any signal.
+
+`tests/test_compatibility.py` is the contract with existing installations, with
+the exact frame of each action. A change that breaks it needs a migration, or a
+physical capture that proves the frame wrong.
 
 ## Home Assistant version
 

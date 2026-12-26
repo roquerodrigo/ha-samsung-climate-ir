@@ -2,7 +2,7 @@
 
 Style conventions for the `ha-samsung-climate-ir` project. Before committing,
 run `uv run ruff format --check .`, `uv run ruff check .` and
-`uv run mypy custom_components/samsung_climate_ir` — all must exit cleanly.
+`uv run mypy` — all must exit cleanly.
 `uv run pytest` (with the 90 % coverage gate) follows.
 
 **Always read this file before adding or restructuring code.**
@@ -19,139 +19,122 @@ run `uv run ruff format --check .`, `uv run ruff check .` and
 ## Architecture in one paragraph
 
 This integration has **no API client, no coordinator, no polling, no
-authentication, no options flow and no repairs** — deliberately. It consumes
-Home Assistant's native `infrared` domain: the climate entity
-encodes its whole state into one IR frame and hands it to an emitter entity.
-State is **assumed** (IR is one-way) and restored across restarts. Do not add
-coordinator/API scaffolding here; there is no upstream to poll or authenticate
-against.
+authentication, no options flow and no repairs**, deliberately. It consumes
+Home Assistant's native `infrared` domain: the entities change one assumed state
+of the unit, and the whole of it goes out as one IR frame through an emitter
+entity. State is **assumed** (IR is one-way) and restored across restarts. Do
+not add coordinator/API scaffolding here; there is no upstream to poll or
+authenticate against.
 
 ## File organization
 
-- `__init__.py` wires `async_setup_entry` and `async_unload_entry` and nothing
-  else.
-- `config_flow.py` carries the `user` and `reconfigure` steps, both sharing the
-  `_schema()` builder. The flow sets **no unique ID**: duplicates are blocked by
-  `_async_abort_entries_match` on the emitter entity id.
-- `const.py` holds `DOMAIN`, the `CONF_*` keys, the package `LOGGER` and the
-  dispatcher-signal factory `signal_display_updated`.
-- `device.py` builds the shared `DeviceInfo` (`build_device_info`).
-- `entity.py` holds `SamsungClimateIrEntity`, the base class every platform
-  entity extends.
-- `climate.py` and `switch.py` hold one entity class per concrete entity
-  (`SamsungClimateIrClimate`, `SamsungClimateIrClimateWithReceiver`,
-  `SamsungClimateIrDisplaySwitch`).
-- `diagnostics.py` returns the `SamsungClimateIrDiagnosticsPayload`.
-- **`data/` is a package, one class per submodule**: `config_data.py`
-  (`SamsungClimateIrConfigData`), `runtime.py` (`SamsungClimateIrRuntime`),
-  `diagnostics_payload.py` (`SamsungClimateIrDiagnosticsPayload`). A flat
-  multi-class `data.py` is migration debt, not a valid layout.
-- **`type` aliases are the exception: they live in `data/__init__.py`**
-  alongside the re-exports (`JsonPrimitive`, `JsonValue`, `JsonObject`,
-  `SamsungClimateIrConfigEntry`), not in their own files.
-- **`protocol/` is a package, one class per submodule**: `SamsungAcCommand`,
-  `SamsungAcMode`, `SamsungAcFanSpeed`, `SamsungAcFanSpecial`,
-  `SamsungAcSwing`. `protocol/__init__.py` re-exports the public symbols plus
-  `MIN_TEMPERATURE`/`MAX_TEMPERATURE`.
-- **Helper functions** may live in the same file as the single class that uses
-  them; module-level lookup tables (`_HA_MODE_TO_PROTOCOL` and friends) stay in
-  the platform module that uses them.
+- **The root of the integration holds only the modules Home Assistant looks up
+  by name** (`__init__.py`, `config_flow.py`, `diagnostics.py`), plus
+  `const.py`. Everything else lives in a package named after its concept:
+
+  | Package | Holds |
+  |---|---|
+  | `climate/`, `switch/` | one entity per file, and `__init__.py` with `PARALLEL_UPDATES` and `async_setup_entry` |
+  | `entities/` | `SamsungClimateIrEntity`, the base of every entity |
+  | `flows/` | the form schema shared by the `user` and `reconfigure` steps |
+  | `models/` | the data types, grouped by subject (`config/`, `diagnostics/`, `unit/`) |
+  | `modes/` | the tables between the climate modes of Home Assistant and the protocol |
+  | `protocol/` | the frame encoder and decoder, and the enum of each field |
+  | `unit/` | the owner of the assumed state, its transitions, and its conversion to and from commands and stored data |
+
+- **One top-level class per file, with no exceptions**: entities, models,
+  TypedDicts and enums. A platform is a package even with a single entity.
+- Group by concept, then by kind. Split a package that starts to mix two
+  subjects, and do not repeat its name in the files inside it.
+- A package re-exports in `__init__.py` what the outside uses, and outside code
+  imports from the package. `models/` imports `unit/` only under
+  `TYPE_CHECKING`, which keeps the packages free of import cycles.
+- A helper function lives in the file of the class that uses it, or in a file
+  named after what it does. `type` aliases live next to the model they
+  describe; the JSON ones are in `models/json_types.py`.
+
+## Models
+
+- A model is a **clean value**: `@dataclass(frozen=True, slots=True)` with
+  fields, and at most properties that only read them. No conversion inside it,
+  no I/O and no Home Assistant.
+- `SamsungClimateIrUnitState` speaks the vocabulary of the protocol. Entities
+  translate it through `modes/`, and a change is a function in
+  `unit/transitions.py` that returns another state.
+- `TypedDict` only for what really is JSON: the entry data and the diagnostics.
 
 ## Entities
 
 - **One class per entity.** Encode each entity's behaviour directly in its
-  class — never a generic class parameterized by an `EntityDescription`
+  class, never in a generic class parameterized by an `EntityDescription`
   subclass with callable fields like `value_fn` or `action_fn`.
-- **Every platform entity extends `SamsungClimateIrEntity`** (`entity.py`),
-  which centralizes what the entry's entities share: the emitter entity id, the
-  `SamsungClimateIrRuntime`, `_attr_has_entity_name`, `_attr_assumed_state`,
-  and the entity identity.
-- **Identity is computed, state is stored.** `unique_id` and `device_info` are
-  `@property` methods on the base class, derived from the config entry
-  (`<entry_id>_<suffix>` via the class-level `_unique_id_suffix`, and
-  `build_device_info`). The **mutable assumed state**, on the other hand, is
-  deliberately kept in `_attr_*` fields written in `__init__` and by the
-  service handlers (`_attr_hvac_mode`, `_attr_fan_mode`, …): this is an
-  assumed-state integration, the entity itself *is* the source of truth, and
-  properties would have nothing to compute the state from. That documented
-  exception applies to state only — never to identity.
-- Every service handler validates its input before mutating state:
-  `async_set_hvac_mode` rejects modes excluded from the config entry via
-  `_valid_mode_or_raise`, which raises `ServiceValidationError` with the HA
-  translation. `_mode_for_frame` is initialized from the first configured mode
-  and only ever holds configured modes, so `turn_on` cannot power the AC into a
-  mode the user excluded.
+- **Every platform entity extends `SamsungClimateIrEntity`**, which holds the
+  emitter, the unit and the device.
+- **An entity holds no state of its own.** It reads the unit through properties,
+  and changes it through `_async_change_unit`, which reports a failure as a
+  translated error. Listeners write the state of every entity after a change.
+- Every service handler validates its input before it changes anything:
+  `async_set_hvac_mode` and `async_set_temperature` reject modes left out of the
+  config entry via `_valid_mode_or_raise`.
+- **Everything that describes an entity is declared in its class.** Only names
+  and state labels live elsewhere, in `translations/`.
 
 ## Naming
 
 - Public classes are prefixed with `SamsungClimateIr`; protocol classes with
   `SamsungAc`.
 - Concrete platform entities end with the entity type:
-  `SamsungClimateIrClimate`, `SamsungClimateIrDisplaySwitch`.
+  `SamsungClimateIrClimate`, `SamsungClimateIrReceiverClimate`,
+  `SamsungClimateIrDisplaySwitch`.
 - Private attributes / functions are prefixed with `_`.
 - Avoid abbreviations; spell names out.
 
 ## Typing
 
-**Strict typing. No generics, no `Any`.** Mypy (`uv run mypy custom_components/samsung_climate_ir`) enforces this.
+**Strict typing. No generics, no `Any`.** Mypy (`uv run mypy`) enforces this.
 
 Banned: `typing.Any`, `object` as a value type, bare `dict` / `list` / `tuple` /
 `set`, `dict[str, Any]`, `Mapping[str, Any]`.
 
 Required:
 
-- `TypedDict` for known dict / JSON shapes (see the `data/` package:
-  `SamsungClimateIrConfigData`, `SamsungClimateIrDiagnosticsPayload` — one per
-  file).
-- `@dataclass` for structured records (`SamsungClimateIrRuntime` in
-  `data/runtime.py`).
-- Named `type` aliases for recursive / shared shapes — `JsonPrimitive`,
-  `JsonValue`, `JsonObject` in `data/__init__.py`.
+- Frozen dataclasses for the models and `TypedDict` for persisted JSON (see
+  "Models").
+- Named `type` aliases for recursive / shared shapes: `JsonPrimitive`,
+  `JsonValue`, `JsonObject` in `models/json_types.py`.
 - `frozenset[str]` / `tuple[str, ...]` for fixed string collections.
 - `cast("TypedDictName", value)` at HA framework boundaries that hand us a
   permissive type (e.g. `entry.data` is a read-only mapping typed
-  `Mapping[str, Any]`; the platforms cast it to
-  `SamsungClimateIrConfigData`).
+  `Mapping[str, Any]`; it is cast to `SamsungClimateIrConfigData`).
 - HA callback signatures that require `**kwargs` we do not consume are typed
-  `**_kwargs: object` (see `switch.py`) — the one place `object` is acceptable,
-  because the values are never read.
+  `**_kwargs: object` (see `switch/display_switch.py`) — the one place `object`
+  is acceptable, because the values are never read.
 
 ## Properties and `__init__`
 
-- **Prefer `@property` for anything derived from stable backing fields** —
-  entity identity (`unique_id`, `device_info` in `entity.py`) and views over
-  shared runtime state (`is_on` in `switch.py` reads
-  `self._runtime.display_on`).
-- Mutable assumed state is the documented exception and lives in `_attr_*`
-  fields (see the Entities section).
+- **A fixed value is an `_attr_*` constant of the class; a value that can change
+  is a `@property`.** `translation_key`, the units, the limits, the step and the
+  fan, swing and preset modes are constants. `unique_id`, `device_info`, the
+  HVAC modes (the user picks them) and the state are properties.
+- **Never assign `_attr_*` in `__init__` or in a method.**
+- A list that is constant lives in a module constant, such as `FAN_MODES` in
+  `climate/unit_climate.py`, because Ruff refuses a mutable class attribute
+  written in place (`RUF012`).
 - When the body of `__init__` would only call `super().__init__(...)`, omit
-  `__init__` entirely and let Python inherit the parent —
-  `SamsungClimateIrDisplaySwitch` has no `__init__` for exactly that reason.
-- Class-level constants like `_attr_has_entity_name = True` are fine — they
-  don't depend on instance state.
+  `__init__` entirely and let Python inherit the parent.
 
 ## Imports
 
-- Always start every module with `from __future__ import annotations` so type
-  hints become lazy strings and the runtime cost of `if TYPE_CHECKING` imports
-  is zero.
-- Same-package relative imports (`from .module import …`) are the default.
-- Move type-only imports into a `TYPE_CHECKING` block (Ruff `TC001`/`TC003`):
-
-  ```python
-  from __future__ import annotations
-  from typing import TYPE_CHECKING
-
-  if TYPE_CHECKING:
-      from homeassistant.core import HomeAssistant
-
-      from .data import SamsungClimateIrConfigData
-  ```
-
+- No `from __future__ import annotations`. Python 3.14 evaluates annotations
+  only when they are read, so a name imported under `TYPE_CHECKING` needs no
+  quotes. Quotes remain in `cast("Name", value)`.
+- Relative imports (`from .module import …`, `from ..models import …`) are the
+  convention, and `TID252` is ignored for the whole project.
+- Move type-only imports into a `TYPE_CHECKING` block (Ruff `TC001`/`TC003`).
 - `noqa` comments are reserved for unavoidable framework constraints (e.g.
   `# noqa: ARG001` on the unused `hass` parameter that HA's platform-setup
   signature requires). Document the reason inline if non-obvious. Never silence
-  to "make ruff happy" — fix the underlying code.
+  to "make ruff happy": fix the underlying code.
 
 ## Docstrings
 
@@ -165,8 +148,7 @@ Required:
 ## Comments
 
 - Default to **no comments**. Add one only when the *why* is not obvious from
-  the code: a hidden constraint, a workaround, a subtle invariant (the WindFree
-  incompatibility table in `climate.py` is the canonical example).
+  the code: a hidden constraint, a workaround, a subtle invariant.
 - Never describe *what* the code does — well-named identifiers handle that.
 - **No section dividers** like `# --- helpers ---`. If a file needs visual
   separators, split it into multiple files instead.
@@ -183,33 +165,33 @@ Required:
   LOGGER.warning(f"Failed to decode signal: {exception}")    # ✗
   ```
 
-- Message format: `"Failed to <verb> <object>: <cause>"` — short and grep-able.
+- `debug` for every frame sent or heard and every signal ignored, since a missed
+  command leaves no other trace. Entity ids stay out of the log lines.
 
 ## Runtime data
 
-- All cross-entity state flows through
-  `entry.runtime_data: SamsungClimateIrRuntime` (`data/runtime.py`). Never
-  store integration state in `hass.data` — `runtime_data` is auto-discarded on
-  unload, the legacy `hass.data[DOMAIN][entry_id]` pattern is not.
-- The runtime couples the display switch to the climate entity: the IR
-  protocol has no display-only command, so the switch flips
-  `runtime.display_on` and asks the climate entity to re-send its whole state
-  through the `resend_state_when_on` callback. Receiver-decoded display
-  changes flow the other way through the `signal_display_updated` dispatcher
-  signal.
+`entry.runtime_data` is a `SamsungClimateIrData` (`models/runtime_data.py`),
+which holds the `SamsungClimateIrUnitController`. Never store integration state
+in `hass.data`: `runtime_data` is auto-discarded on unload.
+
+## Errors
+
+A send that fails raises `HomeAssistantError` with the `command_failed`
+translation, and the assumed state stays as it was. Any new error the user can
+see has its text under `exceptions.<key>.message`.
 
 ## Config flow / diagnostics
 
-- `config_flow.py` carries the `user` and `reconfigure` steps sharing one
-  `_schema()` builder; `reconfigure` prefills the current entry data via
-  `add_suggested_values_to_schema` and finishes with
-  `async_update_reload_and_abort`, so changing the emitter, receiver or HVAC
-  modes never requires deleting the entry.
-- There is no options flow: every setting the integration has belongs to the
-  device's identity and is edited through reconfigure.
-- `diagnostics.py` returns `SamsungClimateIrDiagnosticsPayload` (entry data
-  plus the entry's entity states). The config carries no secrets, so nothing
-  is redacted — add a `TO_REDACT` constant the day a sensitive key appears.
+- `config_flow.py` carries the `user` and `reconfigure` steps, which share the
+  schema in `flows/infrared_schema.py`. `reconfigure` prefills the current data
+  and finishes with `async_update_reload_and_abort`.
+- The flow sets **no unique ID**: the emitter is all that identifies an entry,
+  and `_async_abort_entries_match` blocks a second one on it.
+- There is no options flow: every setting is edited through reconfigure.
+- `diagnostics.py` returns `SamsungClimateIrDiagnosticsPayload`. The infrared
+  entities go into `TO_REDACT`, because their names often tell rooms, and
+  nothing of the entry title or the entity ids is included. It also works on an
+  entry that failed to load.
 
 ## Protocol invariants
 
@@ -226,7 +208,8 @@ proving the change.
   parametrizes over every locale and fails if their nested key sets diverge.
 - Flow strings live under `config.step.<step_id>`; abort reasons under
   `config.abort`; selector labels under `selector.<key>.options`; entity names
-  under `entity.<platform>.<key>.name`.
+  under `entity.<platform>.<key>.name`; errors shown to the user under
+  `exceptions.<key>.message`. Every form field has a `data_description`.
 
 ## HACS publishing requirements
 
@@ -240,10 +223,11 @@ green:
   integrations** and must parse as `AwesomeVersion` — CalVer or SemVer.
 - `hacs.json` at the repo root pins the minimum HA core via the
   `homeassistant` key, always the latest release (see `CLAUDE.md`).
-- Brand assets live under `custom_components/samsung_climate_ir/brand/` —
-  `icon.png`, `logo.png` (+ `@2x` variants) and `icon.svg` — and are also
-  registered in
-  [home-assistant/brands](https://github.com/home-assistant/brands).
+- Brand assets live under `custom_components/samsung_climate_ir/brand/`:
+  `icon.png`, `logo.png` (+ `@2x` variants) and `icon.svg`. Home Assistant serves
+  this directory directly, so there is nothing to submit elsewhere.
+- `manifest.json` declares `integration_type: device`, since an entry is one air
+  conditioner, and the `categories` and `connectivity` people find it by.
 - A `README.md` at the repo root is required; HACS surfaces it as the
   integration description.
 
@@ -292,8 +276,7 @@ and `CHANGELOG.md`:
 - Ruff configuration lives in `pyproject.toml` (`[tool.ruff]`) with `select = ["ALL"]`.
 - Mypy configuration lives in `pyproject.toml` (`[tool.mypy]`).
 - After every change run `uv run ruff format --check .`, `uv run ruff check .`,
-  `uv run mypy custom_components/samsung_climate_ir` and `uv run pytest`.
-  Both gates mirror CI.
+  `uv run mypy` and `uv run pytest`. Both gates mirror CI.
 - Tests live in `tests/`, mirroring the production layout. The 90 % coverage
   gate (`pyproject.toml`, `[tool.pytest.ini_options]`) prevents untested code
   from sneaking in. When a test exercises a state that is impossible under the
