@@ -61,7 +61,7 @@ class Emitter(InfraredEmitterEntity):
         self._online = True
         self.frames: list[str] = []
         self.commands: list[SamsungAcCommand] = []
-        self.failure: HomeAssistantError | None = None
+        self.failure: HomeAssistantError | TimeoutError | None = None
         self.fail_once = False
         self.may_send = asyncio.Event()
         self.may_send.set()

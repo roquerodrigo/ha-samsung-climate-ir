@@ -66,9 +66,9 @@ class SamsungClimateIrEntity(InfraredEmitterConsumerEntity, RestoreEntity):
                 self._send_command,
                 send_while_off=send_while_off,
             )
-        except HomeAssistantError as error:
+        except (HomeAssistantError, TimeoutError) as error:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="command_failed",
-                translation_placeholders={"error": str(error)},
+                translation_placeholders={"error": str(error) or "no answer in time"},
             ) from error

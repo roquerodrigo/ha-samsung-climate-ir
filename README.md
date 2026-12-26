@@ -112,7 +112,9 @@ lit when Home Assistant controls the AC.
 Infrared only goes one way: the AC never tells Home Assistant what it is
 doing. Home Assistant shows the last setting it sent, and keeps it across
 restarts, even when the blaster is offline. A command that fails to go out
-shows an error and leaves the setting as it was.
+shows an error and leaves the setting as it was. If the command that failed was
+the one turning the AC on, the AC stays off in Home Assistant, and changing the
+fan or the temperature afterwards sends nothing. Turn it on again first.
 
 Every command carries the complete setting, as the Samsung remote does. When
 you change the fan, swing, preset, temperature or display while the AC is
