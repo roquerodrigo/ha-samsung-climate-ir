@@ -74,6 +74,48 @@ async def test_the_unit_stays_off_after_it_failed_to_turn_on(
     assert hass.states.get(CLIMATE_ENTITY_ID).state == "off"
 
 
+async def test_an_emitter_that_times_out_is_reported(
+    unit_on, command, infrared_blaster
+):
+    before = unit_on.state
+    infrared_blaster.emitter.failure = TimeoutError()
+    with pytest.raises(HomeAssistantError) as raised:
+        await command("set_fan_mode")
+    assert raised.value.translation_key == "command_failed"
+    assert raised.value.translation_placeholders == {"error": "no answer in time"}
+    assert unit_on.state == before
+
+
+async def test_a_command_cancelled_while_sending_is_assumed_sent(
+    hass, unit_on, command, infrared_blaster
+):
+    infrared_blaster.emitter.may_send.clear()
+    sending = asyncio.create_task(command("set_hvac_mode"))
+    await asyncio.sleep(0.01)
+    sending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sending
+    assert hass.states.get(CLIMATE_ENTITY_ID).state == "heat"
+
+    infrared_blaster.emitter.may_send.set()
+    await command("set_fan_mode")
+    assert infrared_blaster.emitter.commands[-1].mode is SamsungAcMode.HEAT
+
+
+async def test_a_command_cancelled_while_waiting_changes_nothing(
+    hass, unit_on, command, infrared_blaster
+):
+    infrared_blaster.emitter.may_send.clear()
+    sending = asyncio.create_task(command("set_hvac_mode"))
+    await asyncio.sleep(0.01)
+    waiting = asyncio.create_task(command("display"))
+    await asyncio.sleep(0.01)
+    waiting.cancel()
+    infrared_blaster.emitter.may_send.set()
+    await asyncio.gather(sending, waiting, return_exceptions=True)
+    assert (unit_on.state.mode, unit_on.state.display) == (SamsungAcMode.HEAT, False)
+
+
 async def test_an_emitter_that_is_gone_is_reported(hass, unit_on, command):
     await hass.data["infrared"].async_remove_entity(EMITTER_ENTITY_ID)
     hass.states.async_set(EMITTER_ENTITY_ID, "unknown")
