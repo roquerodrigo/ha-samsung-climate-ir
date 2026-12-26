@@ -32,13 +32,27 @@ Run these before opening a pull request. CI runs the same ones, and
 `pre-commit install` runs the first three on every commit.
 
 ```bash
-uv run ruff format .                                # format
-uv run ruff check . --fix                           # lint
-uv run mypy custom_components/samsung_climate_ir    # type-check
-uv run pytest                                       # tests, coverage must stay at 90 % or more
+uv run ruff format --check .    # formatting
+uv run ruff check .             # lint
+uv run mypy                     # type check
+uv run pytest                   # tests, coverage must stay at 90 % or more
 ```
 
 Read [CODE_STYLE.md](CODE_STYLE.md) before adding or restructuring code.
+
+The tests set up the `infrared` component of Home Assistant with an emitter
+that records the frames it is asked to send and a receiver that plays any
+signal ([`tests/infrared_blaster.py`](tests/infrared_blaster.py)).
+[`tests/test_compatibility.py`](tests/test_compatibility.py) pins what existing
+installations depend on: the ids, the attributes, the stored state and the
+frame of each action.
+
+## Updating Home Assistant
+
+The integration always runs on the latest stable Home Assistant. Dependabot
+proposes `homeassistant` and `pytest-homeassistant` in one pull request. Push to
+its branch the new minimum in `hacs.json` and the `infrared-protocols` version
+that Home Assistant pins. `tests/test_versions.py` fails until they match.
 
 ## Infrared protocol
 

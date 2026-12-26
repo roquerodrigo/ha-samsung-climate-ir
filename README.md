@@ -111,7 +111,8 @@ lit when Home Assistant controls the AC.
 
 Infrared only goes one way: the AC never tells Home Assistant what it is
 doing. Home Assistant shows the last setting it sent, and keeps it across
-restarts.
+restarts, even when the blaster is offline. A command that fails to go out
+shows an error and leaves the setting as it was.
 
 Every command carries the complete setting, as the Samsung remote does. When
 you change the fan, swing, preset, temperature or display while the AC is
@@ -147,6 +148,10 @@ remote.
 remote selected a mode that is not in Supported HVAC modes. Home Assistant
 ignores those presses. Add the mode with **Reconfigure**.
 
+**"Failed to send the command to the air conditioner" appears.** The IR blaster
+refused or could not send the command, and the rest of the message says why.
+Check the blaster in Home Assistant and try again.
+
 **The climate entity is unavailable.** The emitter, or the receiver if you
 set one, is unavailable. Fix the IR blaster and the entity comes back on its
 own. If only the receiver is gone for good, remove it with **Reconfigure**.
@@ -154,7 +159,8 @@ own. If only the receiver is gone for good, remove it with **Reconfigure**.
 **Something else is wrong.** Download the diagnostics from the integration's
 menu and attach them to an
 [issue](https://github.com/roquerodrigo/ha-samsung-climate-ir/issues). The
-file holds the integration's settings and the current state of its entities.
+file holds the supported modes, the last setting sent and whether the emitter
+and the receiver are online. The names of your entities are left out.
 
 ## Known limitations
 
