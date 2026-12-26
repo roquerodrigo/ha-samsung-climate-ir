@@ -1,10 +1,14 @@
-from __future__ import annotations
-
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    MockModule,
+    mock_integration,
+    setup_test_component_platform,
+)
 
 from custom_components.samsung_climate_ir.const import DOMAIN
 
@@ -38,13 +42,6 @@ def fail_on_deprecated_usage(caplog) -> Generator:
 @pytest.fixture
 async def infrared_blaster(hass) -> SimpleNamespace:
     """Set up the infrared component with one emitter and one receiver."""
-    from homeassistant.setup import async_setup_component
-    from pytest_homeassistant.common import (
-        MockModule,
-        mock_integration,
-        setup_test_component_platform,
-    )
-
     blaster = SimpleNamespace(
         emitter=Emitter(EMITTER_ENTITY_ID), receiver=Receiver(RECEIVER_ENTITY_ID)
     )
@@ -58,54 +55,44 @@ async def infrared_blaster(hass) -> SimpleNamespace:
 
 
 @pytest.fixture
-def mock_send_command() -> Generator[AsyncMock]:
-    with patch(
-        "homeassistant.components.infrared.helpers.async_send_command",
-        new_callable=AsyncMock,
-    ) as mock:
-        yield mock
+def add_entry(hass, infrared_blaster):
+    """Set up an entry, optionally with other data than the usual one."""
+
+    async def add_entry(**overrides) -> MockConfigEntry:
+        entry = MockConfigEntry(domain=DOMAIN, data={**CONFIG_DATA, **overrides})
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        return entry
+
+    return add_entry
 
 
 @pytest.fixture
-def mock_subscribe_receiver() -> Generator:
-    subscription = {}
-
-    def fake_subscribe(hass, entity_id, signal_callback):
-        subscription["callback"] = signal_callback
-        return lambda: subscription.pop("callback", None)
-
-    with patch(
-        "homeassistant.components.infrared.helpers.async_subscribe_receiver",
-        side_effect=fake_subscribe,
-    ) as mock:
-        mock.subscription = subscription
-        yield mock
-
-
-def make_config_entry(**overrides):
-    from pytest_homeassistant.common import MockConfigEntry
-
-    return MockConfigEntry(domain=DOMAIN, data={**CONFIG_DATA, **overrides})
+async def loaded_entry(add_entry) -> MockConfigEntry:
+    return await add_entry()
 
 
 @pytest.fixture
-async def setup_integration(hass, mock_send_command):
-    hass.states.async_set(EMITTER_ENTITY_ID, "idle")
-    entry = make_config_entry()
-    entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    return entry
+async def loaded_entry_with_receiver(add_entry) -> MockConfigEntry:
+    return await add_entry(receiver_entity_id=RECEIVER_ENTITY_ID)
 
 
 @pytest.fixture
-async def setup_integration_with_receiver(
-    hass, mock_send_command, mock_subscribe_receiver
-):
-    hass.states.async_set(EMITTER_ENTITY_ID, "idle")
-    hass.states.async_set(RECEIVER_ENTITY_ID, "idle")
-    entry = make_config_entry(receiver_entity_id=RECEIVER_ENTITY_ID)
-    entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    return entry
+def climate_call(hass):
+    async def climate_call(service, **data) -> None:
+        await hass.services.async_call(
+            "climate", service, {"entity_id": CLIMATE_ENTITY_ID, **data}, blocking=True
+        )
+
+    return climate_call
+
+
+@pytest.fixture
+def switch_call(hass):
+    async def switch_call(service) -> None:
+        await hass.services.async_call(
+            "switch", service, {"entity_id": SWITCH_ENTITY_ID}, blocking=True
+        )
+
+    return switch_call

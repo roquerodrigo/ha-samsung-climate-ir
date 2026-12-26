@@ -19,8 +19,6 @@ section header, 56 bits (500us mark; 500us space = 0, 1500us space = 1) and a
 closing 500us mark, with a 3000us gap between sections.
 """
 
-from __future__ import annotations
-
 from typing import Self, override
 
 from infrared_protocols.commands import Command

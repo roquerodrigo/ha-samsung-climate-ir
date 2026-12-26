@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import pytest
 
 from custom_components.samsung_climate_ir.protocol import (

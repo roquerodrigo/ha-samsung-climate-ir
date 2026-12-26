@@ -1,7 +1,5 @@
 """An infrared blaster behind the real ``infrared`` component of Home Assistant."""
 
-from __future__ import annotations
-
 import asyncio
 from typing import TYPE_CHECKING
 
@@ -13,6 +11,8 @@ from homeassistant.components.infrared import (
 
 if TYPE_CHECKING:
     from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.samsung_climate_ir.protocol import SamsungAcCommand
 
 
 def timings_of(frame: str) -> list[int]:
@@ -60,6 +60,7 @@ class Emitter(InfraredEmitterEntity):
         self._attr_unique_id = entity_id
         self._online = True
         self.frames: list[str] = []
+        self.commands: list[SamsungAcCommand] = []
         self.failure: HomeAssistantError | None = None
         self.may_send = asyncio.Event()
         self.may_send.set()
@@ -79,6 +80,7 @@ class Emitter(InfraredEmitterEntity):
         if self.failure is not None:
             raise self.failure
         self.frames.append(frame)
+        self.commands.append(command)
 
 
 class Receiver(InfraredReceiverEntity):

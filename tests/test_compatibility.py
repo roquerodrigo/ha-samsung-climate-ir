@@ -6,8 +6,6 @@ registries of Home Assistant, attributes read by automations, the state stored
 at the last shutdown and the frames a Samsung unit understands.
 """
 
-from __future__ import annotations
-
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
