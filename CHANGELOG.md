@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.0](https://github.com/roquerodrigo/ha-samsung-climate-ir/compare/v1.2.0...v2.0.0) (2026-12-26)
+
+This release requires Home Assistant 2026.12.3 and keeps the air conditioner settings accurate after restarts and failed commands.
+
+### Breaking changes
+
+- Home Assistant 2026.12.3 or newer is now required, so update Home Assistant before installing this version. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+
+### Improvements
+
+- Downloaded diagnostics no longer include entity names or identifiers, which could reveal details about your home. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- The setup and reconfiguration forms now explain each field. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- The integration now declares its air conditioning category and infrared connectivity, making it easier to find in the Marketplace. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+
+### Bug fixes
+
+- A command that fails or times out now shows an error and keeps the previous setting, so later changes no longer turn the unit on unexpectedly. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- Mode, temperature, fan, swing, WindFree and panel light settings are no longer lost when Home Assistant restarts while the infrared blaster is offline. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- Turning the air conditioner on after a restart now returns to the last mode used, instead of the first configured one. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- Commands no longer fail after a restart when Home Assistant uses Fahrenheit. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+- Climate and panel light commands given at the same time are now sent one after the other, each including the previous change. ([#58](https://github.com/roquerodrigo/ha-samsung-climate-ir/pull/58))
+
 ## [1.2.0](https://github.com/roquerodrigo/ha-samsung-climate-ir/compare/v1.1.0...v1.2.0) (2026-08-24)
 
 
