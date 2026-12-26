@@ -8,7 +8,6 @@ from homeassistant.core import callback
 from ..const import LOGGER
 from ..modes import PROTOCOL_TO_HVAC_MODE
 from ..protocol import SamsungAcCommand
-from ..unit import read_command
 from .unit_climate import SamsungClimateIrClimate
 
 if TYPE_CHECKING:
@@ -45,4 +44,4 @@ class SamsungClimateIrReceiverClimate(
             LOGGER.debug("Ignored a frame in a mode left out: %s", hvac_mode)
             return
         LOGGER.debug("Heard frame %s", command.build_frame().hex())
-        self._unit.async_replace(read_command(self._unit.state, command))
+        self._unit.async_hear(command)

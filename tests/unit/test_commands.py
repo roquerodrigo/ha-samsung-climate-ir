@@ -5,8 +5,8 @@ from custom_components.samsung_climate_ir.protocol import (
     SamsungAcFanSpeed,
     SamsungAcMode,
 )
-from custom_components.samsung_climate_ir.unit import read_command
 from custom_components.samsung_climate_ir.unit.command_builder import build_command
+from custom_components.samsung_climate_ir.unit.command_reader import read_command
 
 OFF = SamsungClimateIrUnitState(mode=SamsungAcMode.DRY)
 
@@ -37,3 +37,8 @@ def test_wind_free_overrides_the_fan_and_swing_in_the_frame():
 def test_turning_off_keeps_the_mode():
     command = build_command(SamsungClimateIrUnitState(mode=SamsungAcMode.COOL))
     assert read_command(OFF, command).mode is SamsungAcMode.DRY
+
+
+def test_the_temperature_is_sent_without_its_fraction():
+    state = SamsungClimateIrUnitState(mode=SamsungAcMode.COOL, temperature=22.9)
+    assert build_command(state).temperature == 22

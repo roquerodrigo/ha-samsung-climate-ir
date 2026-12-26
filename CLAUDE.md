@@ -45,8 +45,12 @@ display switch share one frozen `SamsungClimateIrUnitState`, owned by the
   function so that it applies to what the previous command left.
 - While the unit is off, only a change of the HVAC mode is sent. Everything else
   is kept, and goes out with the frame that turns the unit on.
-- A frame heard from the remote replaces the state without the lock. A send that
-  was already under way finishes later, so what it sent stays.
+- A send that is cancelled, by a script that stops for example, assumes the new
+  state: nobody knows whether the frame left, and it most likely did.
+- `async_hear` takes the frames of the remote without the lock. During a send, a
+  frame equal to the one being sent is the echo of the emitter. A different one is
+  somebody using the remote, most likely after ours, so it stays when the send
+  ends.
 - `mode` is the last mode the unit was on in, never "off": the power-off frame
   carries one, and turning on returns to it. It starts at the first configured
   mode, and both the commands and the receiver refuse the ones left out.
