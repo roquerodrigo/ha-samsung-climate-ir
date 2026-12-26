@@ -4,9 +4,12 @@ from dataclasses import replace
 from typing import override
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import STATE_ON, EntityCategory
+from homeassistant.const import STATE_OFF, STATE_ON, EntityCategory
+from homeassistant.helpers.restore_state import RestoredExtraData
 
 from ..entities import SamsungClimateIrEntity
+
+STORED_DISPLAY = "display"
 
 
 class SamsungClimateIrDisplaySwitch(SamsungClimateIrEntity, SwitchEntity):
@@ -32,14 +35,19 @@ class SamsungClimateIrDisplaySwitch(SamsungClimateIrEntity, SwitchEntity):
         """Return whether the panel light is assumed on."""
         return self._unit.state.display
 
+    @property
+    @override
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        """Return the display, which the state does not show while unavailable."""
+        return RestoredExtraData({STORED_DISPLAY: self._unit.state.display})
+
     @override
     async def async_added_to_hass(self) -> None:
         """Restore the display."""
         await super().async_added_to_hass()
-        if (last_state := await self.async_get_last_state()) is not None:
-            self._unit.async_replace(
-                replace(self._unit.state, display=last_state.state == STATE_ON),
-            )
+        display = await self._async_get_stored_display()
+        if display is not None:
+            self._unit.async_replace(replace(self._unit.state, display=display))
 
     @override
     async def async_turn_on(self, **_kwargs: object) -> None:
@@ -50,3 +58,13 @@ class SamsungClimateIrDisplaySwitch(SamsungClimateIrEntity, SwitchEntity):
     async def async_turn_off(self, **_kwargs: object) -> None:
         """Turn the panel light off."""
         await self._async_change_unit(lambda state: replace(state, display=False))
+
+    async def _async_get_stored_display(self) -> bool | None:
+        """Return the stored display, from the last state when it came without it."""
+        if (extra_data := await self.async_get_last_extra_data()) is not None:
+            display = extra_data.as_dict().get(STORED_DISPLAY)
+            return display if isinstance(display, bool) else None
+        last_state = await self.async_get_last_state()
+        if last_state is None or last_state.state not in (STATE_OFF, STATE_ON):
+            return None
+        return last_state.state == STATE_ON

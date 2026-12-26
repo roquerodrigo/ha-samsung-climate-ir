@@ -8,11 +8,12 @@ from homeassistant.components.climate import (
     PRESET_NONE,
     SWING_OFF,
     SWING_ON,
-    ClimateEntity,
     ClimateEntityFeature,
     HVACMode,
+    RestoreClimate,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.helpers.restore_state import RestoredExtraData
 
 from ..const import PRESET_WIND_FREE
 from ..entities import SamsungClimateIrEntity
@@ -24,6 +25,7 @@ from ..modes import (
 )
 from ..protocol import MAX_TEMPERATURE, MIN_TEMPERATURE
 from ..unit import (
+    dump_climate,
     restore_climate,
     switched_to,
     with_fan,
@@ -32,14 +34,18 @@ from ..unit import (
 )
 
 if TYPE_CHECKING:
-    from ..models import SamsungClimateIrConfigData, SamsungClimateIrConfigEntry
+    from ..models import (
+        JsonObject,
+        SamsungClimateIrConfigData,
+        SamsungClimateIrConfigEntry,
+    )
 
 FAN_MODES = list(FAN_MODE_TO_PROTOCOL)
 PRESET_MODES = [PRESET_NONE, PRESET_WIND_FREE]
 SWING_MODES = [SWING_OFF, SWING_ON]
 
 
-class SamsungClimateIrClimate(SamsungClimateIrEntity, ClimateEntity):
+class SamsungClimateIrClimate(SamsungClimateIrEntity, RestoreClimate):
     """Air conditioner controlled through an infrared emitter."""
 
     _attr_fan_modes = FAN_MODES
@@ -110,18 +116,32 @@ class SamsungClimateIrClimate(SamsungClimateIrEntity, ClimateEntity):
         """Return whether WindFree is on."""
         return PRESET_WIND_FREE if self._unit.state.wind_free else PRESET_NONE
 
+    # ``RestoreClimate`` stores the temperature and reads it back by name, so the
+    # modes travel next to it.
+    @property
+    @override
+    def extra_restore_state_data(self) -> RestoredExtraData:  # type: ignore[override]
+        """Return everything but the display, which stays when unavailable."""
+        return RestoredExtraData(
+            {
+                **super().extra_restore_state_data.as_dict(),
+                **dump_climate(self._unit.state),
+            },
+        )
+
     @override
     async def async_added_to_hass(self) -> None:
         """Restore everything but the display."""
         await super().async_added_to_hass()
-        if (last_state := await self.async_get_last_state()) is not None:
-            self._unit.async_replace(
-                restore_climate(
-                    self._unit.state,
-                    {**last_state.attributes, ATTR_HVAC_MODE: last_state.state},
-                    self.hvac_modes,
-                ),
-            )
+        state = restore_climate(
+            self._unit.state,
+            await self._async_get_stored_modes(),
+            self.hvac_modes,
+        )
+        stored = await self.async_get_last_climate_data(validate_range=True)
+        if stored and (temperature := stored.native_target_temperature) is not None:
+            state = replace(state, temperature=temperature)
+        self._unit.async_replace(state)
 
     @override
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -173,3 +193,11 @@ class SamsungClimateIrClimate(SamsungClimateIrEntity, ClimateEntity):
         await self._async_change_unit(
             lambda state: with_wind_free(state, wind_free=wind_free),
         )
+
+    async def _async_get_stored_modes(self) -> JsonObject:
+        """Return the stored modes, from the last state when it came without them."""
+        if (extra_data := await self.async_get_last_extra_data()) is not None:
+            return extra_data.as_dict()
+        if (last_state := await self.async_get_last_state()) is not None:
+            return {**last_state.attributes, ATTR_HVAC_MODE: last_state.state}
+        return {}
