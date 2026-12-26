@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from custom_components.samsung_climate_ir.protocol import (
@@ -79,3 +81,19 @@ async def test_a_mode_left_out_of_the_entry_is_ignored(hass, add_entry, press):
     await press(mode=SamsungAcMode.HEAT, temperature=24)
     state = hass.states.get(CLIMATE_ENTITY_ID)
     assert (state.state, state.attributes["temperature"]) == ("off", 22.0)
+
+
+async def test_what_was_being_sent_stays_when_the_remote_is_heard_meanwhile(
+    hass, loaded_entry_with_receiver, climate_call, infrared_blaster
+):
+    infrared_blaster.emitter.may_send.clear()
+    async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+        tasks.create_task(climate_call("set_hvac_mode", hvac_mode="heat"))
+        await asyncio.sleep(0.01)
+        command = SamsungAcCommand(power=True, mode=SamsungAcMode.DRY, temperature=18)
+        infrared_blaster.receiver.hear_timings(command.get_raw_timings())
+        heard = hass.states.get(CLIMATE_ENTITY_ID).state
+        infrared_blaster.emitter.may_send.set()
+    assert heard == "dry"
+    state = hass.states.get(CLIMATE_ENTITY_ID)
+    assert (state.state, state.attributes["temperature"]) == ("heat", 22.0)
