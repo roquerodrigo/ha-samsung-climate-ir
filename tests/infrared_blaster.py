@@ -62,6 +62,7 @@ class Emitter(InfraredEmitterEntity):
         self.frames: list[str] = []
         self.commands: list[SamsungAcCommand] = []
         self.failure: HomeAssistantError | None = None
+        self.fail_once = False
         self.may_send = asyncio.Event()
         self.may_send.set()
 
@@ -77,8 +78,10 @@ class Emitter(InfraredEmitterEntity):
         frame = frame_of(command.get_raw_timings())
         assert (command.modulation, command.repeat_count) == (38000, 0)
         await self.may_send.wait()
-        if self.failure is not None:
-            raise self.failure
+        if (failure := self.failure) is not None:
+            if self.fail_once:
+                self.failure = None
+            raise failure
         self.frames.append(frame)
         self.commands.append(command)
 
