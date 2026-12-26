@@ -8,6 +8,11 @@
                     "emitter_entity_id": "Emissor infravermelho",
                     "receiver_entity_id": "Receptor infravermelho (opcional)",
                     "hvac_modes": "Modos HVAC suportados"
+                },
+                "data_description": {
+                    "emitter_entity_id": "A entidade infravermelha que envia os comandos ao ar-condicionado.",
+                    "receiver_entity_id": "Um receptor infravermelho que escuta o controle remoto físico. Deixe vazio para não acompanhar o controle.",
+                    "hvac_modes": "Os modos que o seu ar-condicionado tem. Desligado está sempre disponível."
                 }
             },
             "reconfigure": {
@@ -17,6 +22,11 @@
                     "emitter_entity_id": "Emissor infravermelho",
                     "receiver_entity_id": "Receptor infravermelho (opcional)",
                     "hvac_modes": "Modos HVAC suportados"
+                },
+                "data_description": {
+                    "emitter_entity_id": "A entidade infravermelha que envia os comandos ao ar-condicionado.",
+                    "receiver_entity_id": "Um receptor infravermelho que escuta o controle remoto físico. Deixe vazio para não acompanhar o controle.",
+                    "hvac_modes": "Os modos que o seu ar-condicionado tem. Desligado está sempre disponível."
                 }
             }
         },
